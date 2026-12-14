@@ -7,23 +7,31 @@ on:
       - '*.*.*-preview.*'
 
 jobs:
-  # Pushes with nuget.org trusted publishing (OIDC), so no API key is stored.
-  nuget:
-    uses: ketpsi-net/Workflows/.github/workflows/nuget-release.yml@v1
-    permissions:
-      contents: read
-      id-token: write
+  # Verifies the tag and packs the packages in order (each restores the earlier ones from a local feed).
+  pack:
+    uses: ketpsi-net/Workflows/.github/workflows/nuget-pack.yml@v2
     with:
-      nuget-user: ${{ vars.NUGET_USER }}
-      stage1: '[{ "project": "src/KetPsi.Mediator.Abstractions/KetPsi.Mediator.Abstractions.csproj" }]'
-      stage2: |
-        [{ "project": "src/KetPsi.Mediator/KetPsi.Mediator.csproj",
-           "build": "src/KetPsi.Mediator.Generator/KetPsi.Mediator.Generator.csproj" }]
+      # One project per line, in dependency order; after "|" the projects to build first.
+      packages: |
+        src/KetPsi.Mediator.Abstractions/KetPsi.Mediator.Abstractions.csproj
+        src/KetPsi.Mediator/KetPsi.Mediator.csproj | src/KetPsi.Mediator.Generator/KetPsi.Mediator.Generator.csproj
+
+  # Pushes with nuget.org trusted publishing. This job must stay in this file: the nuget.org policy only trusts
+  # tokens from jobs defined in this repository's deploy.workflow.yml.
+  push:
+    needs: pack
+    runs-on: self-hosted
+    permissions:
+      id-token: write
+    steps:
+      - uses: ketpsi-net/Workflows/actions/nuget-publish@v2
+        with:
+          nuget-user: ${{ vars.NUGET_USER }}
 
   # Publishes the tag's GitHub release from release_notes.md and adds it to the website's release pages.
   release-notes:
-    needs: nuget
-    uses: ketpsi-net/Workflows/.github/workflows/release-notes.yml@v1
+    needs: push
+    uses: ketpsi-net/Workflows/.github/workflows/release-notes.yml@v2
     permissions:
       contents: write
     with:
