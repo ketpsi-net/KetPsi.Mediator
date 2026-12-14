@@ -9,12 +9,12 @@ on:
 
 jobs:
   flow:
-    uses: ketpsi-net/Workflows/.github/workflows/branch-flow.yml@v1
+    uses: ketpsi-net/Workflows/.github/workflows/branch-flow.yml@v2
 
   tests:
     needs: flow
     if: needs.flow.outputs.should-run == 'true'
-    uses: ketpsi-net/Workflows/.github/workflows/dotnet-tests.yml@v1
+    uses: ketpsi-net/Workflows/.github/workflows/dotnet-tests.yml@v2
     permissions:
       contents: read
       checks: write
